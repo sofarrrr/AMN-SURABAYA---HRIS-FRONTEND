@@ -386,7 +386,7 @@ export default function Absensi() {
   };
 
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 attendance-scroll-page">
       {/* Heading halaman dan informasi tanggal */}
       <div
         className="

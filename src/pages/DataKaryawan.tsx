@@ -848,7 +848,7 @@ export default function DataKaryawan({ backgroundView }: { backgroundView?: 'lis
   }
 
   return (
-    <div className={"[min-width:0]"}>
+    <div className={"[min-width:0] employee-list-scroll-page"}>
       {listing}
       {deleteDialogs}
     </div>

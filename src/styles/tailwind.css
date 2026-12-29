@@ -12,6 +12,29 @@
   --font-jakarta: "Plus Jakarta Sans", Inter, sans-serif;
 }
 
+html:has(.director-dashboard),
+body:has(.director-dashboard),
+html:has(.employee-list-scroll-page),
+body:has(.employee-list-scroll-page),
+html:has(.permit-list-scroll-page),
+body:has(.permit-list-scroll-page),
+html:has(.attendance-scroll-page),
+body:has(.attendance-scroll-page) {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+html:has(.director-dashboard)::-webkit-scrollbar,
+body:has(.director-dashboard)::-webkit-scrollbar,
+html:has(.employee-list-scroll-page)::-webkit-scrollbar,
+body:has(.employee-list-scroll-page)::-webkit-scrollbar,
+html:has(.permit-list-scroll-page)::-webkit-scrollbar,
+body:has(.permit-list-scroll-page)::-webkit-scrollbar,
+html:has(.attendance-scroll-page)::-webkit-scrollbar,
+body:has(.attendance-scroll-page)::-webkit-scrollbar {
+  display: none;
+}
+
 @layer theme {
   :root {
     --color-amn-dark: #cc0000;
@@ -2392,6 +2415,63 @@
   margin-left: auto;
 }
 
+.permit-leave-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin: 0 0 16px;
+}
+
+.permit-leave-summary-card {
+  min-width: 0;
+  padding: 16px 17px;
+  border: 1px solid #e8e8e8;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.permit-leave-summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #069855;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.permit-leave-summary-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border: 1px solid #e8e8e8;
+  border-radius: 8px;
+}
+
+.permit-leave-summary-icon img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.permit-leave-summary-card p {
+  margin: 8px 0 0;
+  color: #111;
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 32px;
+  text-align: right;
+}
+
+@media (max-width: 600px) {
+  .permit-leave-summary {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
 .permit-toolbar .attendance-filter-menu--period {
   width: 165px !important;
   flex: 0 0 165px;
@@ -3263,6 +3343,37 @@ html:has(.permit-page-secretary)::-webkit-scrollbar,
   border-radius: 2px;
   outline: 2px solid #b91c1c;
   outline-offset: 3px;
+}
+
+.permit-decision-document {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #111;
+  font-size: 14px;
+}
+
+.permit-decision-download {
+  display: inline-grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  border-radius: 5px;
+}
+
+.permit-decision-download:hover,
+.permit-decision-download:focus-visible {
+  background: #fff1f1;
+  outline: 2px solid #b91c1c;
+  outline-offset: 1px;
+}
+
+.permit-decision-download img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  filter: brightness(0) saturate(100%) invert(13%) sepia(99%) saturate(4783%) hue-rotate(356deg) brightness(78%) contrast(115%);
 }
 
 .permit-attachment-notice {

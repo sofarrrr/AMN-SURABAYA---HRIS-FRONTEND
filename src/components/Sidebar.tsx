@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router';
+import { Link, NavLink } from 'react-router';
 import type { ReactNode } from 'react';
 import { getRolePath } from '../utils/roles';
 
@@ -49,8 +49,10 @@ export function Sidebar({ role, open, collapsed, onClose, onToggleCollapse }: Si
         className={`fixed inset-y-0 left-0 z-50 flex w-[min(82vw,232px)] flex-col gap-0 overflow-hidden bg-[#b91c1c] text-white transition-transform duration-200 md:fixed md:inset-y-0 md:left-0 md:h-dvh md:min-h-0 md:w-[232px] md:translate-x-0 ${collapsed ? 'md:hidden' : ''} ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
         <div className={`flex min-h-[76px] items-center gap-3 px-4 py-3 md:h-[86px] md:min-h-[86px] md:gap-[10px] md:px-[19px] md:py-0 ${collapsed ? 'md:justify-center md:px-2' : ''}`}>
-          <img className="size-10 shrink-0 object-contain" src="/assets/logo-amn.png" alt="Logo AMN" />
-          <span className={`min-w-0 flex-1 whitespace-nowrap text-[#fff5e0] [font:500_12.8px/19.2px_'Plus_Jakarta_Sans',Inter,sans-serif] ${collapsed ? 'md:hidden' : ''}`}>AMN Surabaya</span>
+          <Link to={`${base}/home`} onClick={onClose} aria-label="AMN Surabaya, kembali ke Beranda" className="flex min-w-0 flex-1 items-center gap-3 md:gap-[10px]">
+            <img className="size-10 shrink-0 object-contain" src="/assets/logo-amn.png" alt="Logo AMN" />
+            <span className={`min-w-0 flex-1 whitespace-nowrap text-[#fff5e0] [font:500_12.8px/19.2px_'Plus_Jakarta_Sans',Inter,sans-serif] ${collapsed ? 'md:hidden' : ''}`}>AMN Surabaya</span>
+          </Link>
           <button
             className="grid size-10 shrink-0 place-items-center rounded-lg text-2xl text-white hover:bg-white/10 md:hidden"
             onClick={onClose}

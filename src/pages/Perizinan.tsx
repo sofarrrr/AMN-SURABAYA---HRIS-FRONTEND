@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import * as pdfjs from 'pdfjs-dist';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 
 import { useAuth } from '../hooks/useAuth';
@@ -233,8 +235,81 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
   const [selectedToDate, setSelectedToDate] = useState('');
   const [supportFileName, setSupportFileName] = useState('');
   const [approvalFileName, setApprovalFileName] = useState('');
+  const [approvalFileData, setApprovalFileData] = useState('');
   const [leaveLetterOpen, setLeaveLetterOpen] = useState(false);
   const [dateError, setDateError] = useState('');
+
+  const downloadDecisionDocument = async (data: string, fileName: string) => {
+    const downloadOriginal = () => {
+      const link = document.createElement('a');
+      link.href = data;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    };
+
+    let pageCanvas: HTMLCanvasElement;
+    if (data.startsWith('data:image/')) {
+      const image = new Image();
+      image.src = data;
+      await image.decode();
+      pageCanvas = document.createElement('canvas');
+      pageCanvas.width = image.naturalWidth;
+      pageCanvas.height = image.naturalHeight;
+      pageCanvas.getContext('2d')?.drawImage(image, 0, 0);
+    } else {
+      try {
+      pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+      const base64 = data.split(',')[1] || data;
+      const binary = atob(base64);
+      const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+      const sourcePdf = await pdfjs.getDocument({ data: bytes }).promise;
+      const pageCanvases: HTMLCanvasElement[] = [];
+      for (let pageNumber = 1; pageNumber <= sourcePdf.numPages; pageNumber += 1) {
+        const sourcePage = await sourcePdf.getPage(pageNumber);
+        const viewport = sourcePage.getViewport({ scale: 1.5 });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        const context = canvas.getContext('2d');
+        if (!context) continue;
+        await sourcePage.render({ canvas, canvasContext: context, viewport }).promise;
+        pageCanvases.push(canvas);
+      }
+      pageCanvas = document.createElement('canvas');
+      pageCanvas.width = Math.max(...pageCanvases.map((canvas) => canvas.width));
+      pageCanvas.height = pageCanvases.reduce((total, canvas) => total + canvas.height, 0);
+      const context = pageCanvas.getContext('2d');
+      let top = 0;
+      pageCanvases.forEach((canvas) => {
+        context?.drawImage(canvas, 0, top);
+        top += canvas.height;
+      });
+      await sourcePdf.destroy();
+      } catch {
+        downloadOriginal();
+        return;
+      }
+    }
+
+    const pdf = new jsPDF({ orientation: pageCanvas.width > pageCanvas.height ? 'landscape' : 'portrait', unit: 'pt', format: 'a4' });
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const scale = Math.min(pageWidth / pageCanvas.width, pageHeight / pageCanvas.height);
+    const width = pageCanvas.width * scale;
+    const height = pageCanvas.height * scale;
+    pdf.addImage(pageCanvas.toDataURL('image/jpeg', 0.92), 'JPEG', (pageWidth - width) / 2, (pageHeight - height) / 2, width, height);
+    const convertedFile = pdf.output('blob');
+    const convertedUrl = URL.createObjectURL(convertedFile);
+    const link = document.createElement('a');
+    link.href = convertedUrl;
+    link.download = `${fileName.replace(/\.[^.]+$/, '')}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(convertedUrl), 1000);
+  };
 
   const self = user?.role === 'Karyawan';
   const manager = user?.role === 'Manajer';
@@ -310,6 +385,16 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
     })),
     [permits]
   );
+  const leaveSummary = useMemo(() => {
+    const year = Number(currentCalendarYear);
+    const annualPermits = permits.filter((permit) => permit.type === 'Cuti Tahunan'
+      && permit.status !== 'Ditolak'
+      && (!self || permit.employee === user?.name));
+    const used = annualPermits.reduce((total, permit) =>
+      total + (getAnnualLeaveDaysByYear(permit.from, permit.to)[year] || 0), 0);
+    const entitlement = 12 * (self ? 1 : employees.length);
+    return { entitlement, used, remaining: Math.max(0, entitlement - used) };
+  }, [employees.length, permits, self, user?.name]);
 
   const dataYears = allRows.flatMap((permit) => getPermitPeriods(permit.submittedAt, permit.submittedAt).map((period) => Number(period.slice(0, 4))));
   const earliestYear = Math.min(Number(currentCalendarYear), ...dataYears);
@@ -885,6 +970,19 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
                 )}
               </div>
             ))}
+            {record.decisionAttachmentName && (
+              <div className="permit-detail-field">
+                <small>SK Perizinan</small>
+                {record.decisionAttachmentData ? (
+                  <div className="permit-decision-document">
+                    <a className="permit-attachment-link" href={record.decisionAttachmentData} target="_blank" rel="noreferrer">{record.decisionAttachmentName}</a>
+                    <button className="permit-decision-download" type="button" onClick={() => void downloadDecisionDocument(record.decisionAttachmentData, record.decisionAttachmentName)} aria-label={`Download ${record.decisionAttachmentName}`} title="Download">
+                      <img src="/assets/figma-download.svg" alt="" />
+                    </button>
+                  </div>
+                ) : <b>{record.decisionAttachmentName} (dokumen belum tersimpan)</b>}
+              </div>
+            )}
           </div>
 
           <div className="permit-log-heading">
@@ -1069,7 +1167,7 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
                   reviewerRole: user.role,
                   reviewerNote: note,
                   ...(decision === 'Ditolak' ? { approvalNote: note } : {}),
-                  ...(approvalFileName ? { decisionAttachmentName: approvalFileName } : {}),
+                  ...(approvalFileName ? { decisionAttachmentName: approvalFileName, decisionAttachmentData: approvalFileData } : {}),
                 }
               : {
                   status: decision,
@@ -1078,7 +1176,7 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
                   directorRole: user.role,
                   directorNote: note,
                   approvalNote: note,
-                  ...(approvalFileName ? { decisionAttachmentName: approvalFileName } : {}),
+                  ...(approvalFileName ? { decisionAttachmentName: approvalFileName, decisionAttachmentData: approvalFileData } : {}),
                 });
             setApprovalSuccessMessage(decision === 'Ditolak'
               ? 'Pengajuan perizinan ditolak'
@@ -1114,7 +1212,14 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
                     type="file"
                     accept=".pdf,.jpg,.png"
                     aria-label="Pilih surat keputusan perizinan"
-                    onChange={(event) => setApprovalFileName(event.target.files?.[0]?.name || '')}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (!file) return;
+                      setApprovalFileName(file.name);
+                      const reader = new FileReader();
+                      reader.onload = () => setApprovalFileData(typeof reader.result === 'string' ? reader.result : '');
+                      reader.readAsDataURL(file);
+                    }}
                   />
                 </label>
                 <span className={!approvalFileName && !record.decisionAttachmentName ? 'permit-approval-file-placeholder' : undefined}>
@@ -1150,7 +1255,7 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
   }
 
   return (
-    <section className={`[min-width:0]${user?.role === 'Sekretaris' ? ' permit-page-secretary' : ''}`}>
+    <section className={`[min-width:0] permit-list-scroll-page${user?.role === 'Sekretaris' ? ' permit-page-secretary' : ''}`}>
       {deleteTarget && (
         <div
           className="employee-delete-dialog-backdrop"
@@ -1221,6 +1326,24 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
         </div>
       )}
       <PageTitle title="Perizinan" className="employee-list-title" />
+
+      <section className="permit-leave-summary" aria-label={`Ringkasan cuti tahunan tahun ${currentCalendarYear}`}>
+        {[
+          { label: 'Total Cuti Tahunan', value: leaveSummary.entitlement },
+          { label: 'Cuti Terpakai', value: leaveSummary.used },
+          { label: 'Sisa Cuti', value: leaveSummary.remaining },
+        ].map((item) => (
+          <article className="permit-leave-summary-card" key={item.label}>
+            <div className="permit-leave-summary-top">
+              <span className="permit-leave-summary-icon" aria-hidden="true">
+                <img src="/assets/dashboard-leave.svg" alt="" />
+              </span>
+              <span>{item.label}</span>
+            </div>
+            <p>{item.value}</p>
+          </article>
+        ))}
+      </section>
 
       <div className="attendance-toolbar permit-toolbar">
         <DataKaryawanSearchBar
