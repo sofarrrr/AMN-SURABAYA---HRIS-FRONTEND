@@ -17,7 +17,7 @@ const initialUsers = [
     role: 'Karyawan',
     position: 'Karyawan',
     division: 'Administrasi',
-    avatar: '/assets/avatar-karyawan.png',
+    avatar: '/assets/avatar-sekretaris.png',
     status: 'Aktif',
   },
   {

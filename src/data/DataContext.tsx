@@ -43,6 +43,9 @@ const readSavedUsers = () => {
       const mergedUser = savedUser
         ? { ...initialUser, ...savedUser }
         : initialUser;
+      if (initialUser.id === 'fig-01' && mergedUser.avatar === '/assets/avatar-karyawan.png') {
+        mergedUser.avatar = initialUser.avatar;
+      }
       const normalizedEmail = String(mergedUser.email || '').toLocaleLowerCase('id-ID');
       const baselineEmail = String(initialUser.email).toLocaleLowerCase('id-ID');
       const emailBelongsToAnotherAccount = normalizedEmail !== baselineEmail

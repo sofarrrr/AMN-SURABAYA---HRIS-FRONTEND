@@ -13,7 +13,8 @@ export function AuthProvider({ children }) {
   const { users } = useData();
   const [user, setUser] = useState(() => {
     try {
-      return JSON.parse(sessionStorage.getItem('amn-user'));
+      const savedUser = JSON.parse(sessionStorage.getItem('amn-user'));
+      return users.find((item) => item.id === savedUser?.id) || savedUser;
     } catch {
       return null;
     }
