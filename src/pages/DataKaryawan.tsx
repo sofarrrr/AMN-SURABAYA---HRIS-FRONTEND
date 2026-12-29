@@ -165,7 +165,7 @@ export default function DataKaryawan({ backgroundView }: { backgroundView?: 'lis
     gender: isEdit ? person?.gender || '' : '',
     birthDate: isEdit ? person?.birthDate || '' : '',
     division: isEdit
-      ? person?.division || 'Kepengasuhan'
+      ? person?.division || 'Pengasuh'
       : '',
     position: isEdit
       ? person?.position || ''

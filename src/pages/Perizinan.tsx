@@ -7,6 +7,9 @@ import { useAuth } from '../hooks/useAuth';
 import { useData } from '../hooks/useData';
 import { Badge, Button, DataKaryawanBreadcrumb, DataKaryawanSearchBar, PageTitle, Pagination, Table } from '../components/UI';
 import { AttendanceDatePicker } from '../components/AttendanceComponents';
+import { SuratPersetujuanCuti } from '../components/SuratPersetujuanCuti';
+import { isDirectorRole } from '../utils/roles';
+import { DEPARTMENTS } from '../data/organization';
 
 const toInputDate = (value) => {
   if (!value) return '';
@@ -20,6 +23,7 @@ const currentDate = new Date();
 const currentCalendarYear = String(currentDate.getFullYear());
 const fallbackCalendarDate = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`;
 const calendarMonthOptions = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const leaveTypesRequiringNotice = ['Cuti Tahunan', 'Cuti Hamil', 'Cuti Nikah'];
 
 const getPermitPrintDate = () => new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' }).format(new Date());
 
@@ -52,12 +56,144 @@ const getPermitDayCount = (from, to) => {
   return Number.isFinite(difference) && difference >= 0 ? difference + 1 : 1;
 };
 
+const getPermitDaysByYear = (from: string, to: string, weekdaysOnly = false) => {
+  const start = toInputDate(from);
+  const end = toInputDate(to);
+  const [startYear, startMonth, startDay] = start.split('-').map(Number);
+  const [endYear, endMonth, endDay] = end.split('-').map(Number);
+  const daysByYear: Record<number, number> = {};
+  const date = new Date(Date.UTC(startYear, startMonth - 1, startDay));
+  const lastDate = Date.UTC(endYear, endMonth - 1, endDay);
+
+  while (date.getTime() <= lastDate) {
+    const year = date.getUTCFullYear();
+    const weekday = date.getUTCDay();
+    if (!weekdaysOnly || (weekday !== 0 && weekday !== 6)) {
+      daysByYear[year] = (daysByYear[year] || 0) + 1;
+    }
+    date.setUTCDate(date.getUTCDate() + 1);
+  }
+
+  return daysByYear;
+};
+
+const isWeekendDate = (value: string) => {
+  const [year, month, day] = value.split('-').map(Number);
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return weekday === 0 || weekday === 6;
+};
+
+const getAnnualLeaveDaysByYear = (from: string, to: string) => getPermitDaysByYear(from, to, true);
+
+const getAnnualLeaveDayCount = (from: string, to: string) =>
+  Object.values(getAnnualLeaveDaysByYear(from, to)).reduce((total, days) => total + days, 0);
+
+const getDateAfterWorkingDays = (from: string, workingDays: number) => {
+  if (workingDays <= 0) return addDaysToDate(from, -1);
+  const [year, month, day] = from.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  let remaining = workingDays;
+  while (remaining > 0) {
+    const weekday = date.getUTCDay();
+    if (weekday !== 0 && weekday !== 6) remaining -= 1;
+    if (remaining > 0) date.setUTCDate(date.getUTCDate() + 1);
+  }
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+};
+
+const isWithinCalendarMonths = (from: string, to: string, months: number) => {
+  return to <= getMaximumCalendarMonthsEndDate(from, months);
+};
+
+const getMaximumCalendarMonthsEndDate = (from: string, months: number) => {
+  const [year, month, day] = from.split('-').map(Number);
+  const targetMonthIndex = year * 12 + month - 1 + months;
+  const targetYear = Math.floor(targetMonthIndex / 12);
+  const targetMonth = targetMonthIndex % 12;
+  const lastDayOfTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+  const maximumEndDate = new Date(targetYear, targetMonth, Math.min(day, lastDayOfTargetMonth));
+  maximumEndDate.setDate(maximumEndDate.getDate() - 1);
+  return `${maximumEndDate.getFullYear()}-${String(maximumEndDate.getMonth() + 1).padStart(2, '0')}-${String(maximumEndDate.getDate()).padStart(2, '0')}`;
+};
+
+const addDaysToDate = (value: string, days: number) => {
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+};
+
+const getAnnualUsedDaysByYear = (permits, employeeName: string, excludedPermitId?: string) => {
+  const usedDaysByYear: Record<number, number> = {};
+  permits
+    .filter((permit) => permit.type === 'Cuti Tahunan'
+      && permit.employee === employeeName
+      && permit.id !== excludedPermitId
+      && permit.status !== 'Ditolak')
+    .forEach((permit) => {
+      Object.entries(getAnnualLeaveDaysByYear(permit.from, permit.to)).forEach(([year, days]) => {
+        usedDaysByYear[Number(year)] = (usedDaysByYear[Number(year)] || 0) + days;
+      });
+    });
+  return usedDaysByYear;
+};
+
+const getMaximumPermitEndDate = (type: string, from: string, permits, employeeName: string, excludedPermitId?: string) => {
+  if (!from) return undefined;
+  if (type === 'Izin') return addDaysToDate(from, 1);
+  if (type === 'Cuti Nikah') return addDaysToDate(from, 2);
+  if (type === 'Cuti Hamil') return getMaximumCalendarMonthsEndDate(from, 3);
+  if (type === 'Cuti Tahunan') {
+    const year = Number(from.slice(0, 4));
+    const usedDays = getAnnualUsedDaysByYear(permits, employeeName, excludedPermitId)[year] || 0;
+    const remainingDays = Math.max(0, 12 - usedDays);
+    return getDateAfterWorkingDays(from, remainingDays);
+  }
+  return undefined;
+};
+
+const meetsPermitNoticePeriod = (fromValue: string) => {
+  const [year, month, day] = fromValue.split('-').map(Number);
+  const earliestPermitDate = new Date(year, month - 1, day - 7);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return earliestPermitDate >= today;
+};
+
+const getMinimumNoticeDate = () => {
+  const earliestPermitDate = new Date();
+  earliestPermitDate.setHours(0, 0, 0, 0);
+  earliestPermitDate.setDate(earliestPermitDate.getDate() + 7);
+  return `${earliestPermitDate.getFullYear()}-${String(earliestPermitDate.getMonth() + 1).padStart(2, '0')}-${String(earliestPermitDate.getDate()).padStart(2, '0')}`;
+};
+
+const getTodayDate = () => {
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+};
+
+const getTomorrowDate = () => addDaysToDate(getTodayDate(), 1);
+
 const shiftPermitDate = (value, offset) => {
   const [day, month, year] = String(value || '').split('/').map(Number);
   if (!day || !month || !year) return value || '—';
 
   const date = new Date(year, month - 1, day + offset);
   return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
+};
+
+const getPermitApprovalStage = (permit) =>
+  permit.approvalStage || (permit.status === 'Menunggu' ? 'reviewer' : 'completed');
+
+const hasReviewerApproval = (permit) => permit.reviewerStatus === 'Disetujui'
+  || getPermitApprovalStage(permit) === 'director'
+  || (getPermitApprovalStage(permit) === 'completed' && permit.status === 'Disetujui');
+
+const getPermitStatusForRole = (permit, role) => {
+  const isInitialReviewer = role === 'Manajer' || role === 'Sekretaris';
+  if (isInitialReviewer && getPermitApprovalStage(permit) === 'director' && hasReviewerApproval(permit)) {
+    return 'Disetujui';
+  }
+  return permit.status;
 };
 
 export default function Perizinan({ backgroundView = false }: { backgroundView?: boolean }) {
@@ -70,6 +206,7 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
     addPermit,
     removePermit,
     updatePermit,
+    addNotification,
   } = useData();
 
   const location = useLocation();
@@ -89,16 +226,20 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
   const [approvalPhase, setApprovalPhase] = useState<'closing' | 'success' | null>(null);
   const [approvalSuccessMessage, setApprovalSuccessMessage] = useState('');
   const [attachmentNotice, setAttachmentNotice] = useState(false);
-  const [selectedEmployeeName, setSelectedEmployeeName] = useState(user?.role === 'Direktur' ? '' : user?.name || '');
+  const [selectedEmployeeName, setSelectedEmployeeName] = useState(isDirectorRole(user?.role) ? '' : user?.name || '');
   const [selectedDivision, setSelectedDivision] = useState('');
   const [selectedPermitType, setSelectedPermitType] = useState('');
   const [selectedFromDate, setSelectedFromDate] = useState('');
   const [selectedToDate, setSelectedToDate] = useState('');
+  const [supportFileName, setSupportFileName] = useState('');
   const [approvalFileName, setApprovalFileName] = useState('');
+  const [leaveLetterOpen, setLeaveLetterOpen] = useState(false);
   const [dateError, setDateError] = useState('');
 
   const self = user?.role === 'Karyawan';
   const manager = user?.role === 'Manajer';
+  const secretary = user?.role === 'Sekretaris';
+  const initialReviewer = manager || secretary;
   const approval = !backgroundView && location.pathname.endsWith('/approval');
   const edit = location.pathname.endsWith('/edit');
   const form = !backgroundView && (location.pathname.endsWith('/new') || edit);
@@ -165,11 +306,12 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
       division: permit.division || 'Administrasi',
       position: permit.position || 'Karyawan',
       type: permit.type || 'Izin',
+      submittedAt: permit.submittedAt || '—',
     })),
     [permits]
   );
 
-  const dataYears = allRows.flatMap((permit) => getPermitPeriods(permit.from, permit.to).map((period) => Number(period.slice(0, 4))));
+  const dataYears = allRows.flatMap((permit) => getPermitPeriods(permit.submittedAt, permit.submittedAt).map((period) => Number(period.slice(0, 4))));
   const earliestYear = Math.min(Number(currentCalendarYear), ...dataYears);
   const latestYear = Math.max(Number(currentCalendarYear), ...dataYears);
   const firstPickerYear = Math.max(1900, earliestYear - 25);
@@ -185,6 +327,22 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
     return <Navigate to={`/${role}/permits`} replace />;
   }
 
+  if (permitId && record && self && record.employee !== user.name) {
+    return <Navigate to={`/${role}/permits`} replace />;
+  }
+
+  if (permitId && record && isDirectorRole(user?.role) && !hasReviewerApproval(record)) {
+    return <Navigate to={`/${role}/permits`} replace />;
+  }
+
+  const canApproveRecord = (permit) => {
+    const stage = getPermitApprovalStage(permit);
+    return (initialReviewer && permit.employee !== user?.name && (stage === 'reviewer' || stage === 'completed'))
+      || (isDirectorRole(user?.role)
+        && hasReviewerApproval(permit)
+        && (stage === 'director' || stage === 'completed'));
+  };
+
   if (manager && edit && permitId) {
     return <Navigate to={`/${role}/permits/${permitId}`} replace />;
   }
@@ -192,7 +350,8 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
   const visibleRows = allRows.filter(
     (permit) =>
       (!self || permit.employee === user.name) &&
-      (month === 'all' || getPermitPeriods(permit.from, permit.to).includes(month)) &&
+      (!isDirectorRole(user?.role) || hasReviewerApproval(permit)) &&
+      (month === 'all' || getPermitPeriods(permit.submittedAt, permit.submittedAt).includes(month)) &&
       `${permit.employee} ${permit.division} ${permit.type}`
         .toLowerCase()
         .includes(query.toLowerCase())
@@ -214,18 +373,20 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
       { header: 'Nama Karyawan', key: 'employee', width: 28 },
       { header: 'Divisi', key: 'division', width: 22 },
       { header: 'Jenis Perizinan', key: 'type', width: 22 },
-      { header: 'Tanggal Awal', key: 'from', width: 16 },
-      { header: 'Tanggal Akhir', key: 'to', width: 16 },
+      { header: 'Tanggal Pengajuan', key: 'submittedAt', width: 18 },
+      { header: 'Awal Perizinan', key: 'from', width: 16 },
+      { header: 'Akhir Perizinan', key: 'to', width: 16 },
       { header: 'Status', key: 'status', width: 16 },
       { header: 'Keterangan', key: 'reason', width: 40 },
     ];
     visibleRows.forEach((permit, index) => worksheet.addRow({
       number: String(index + 1).padStart(2, '0'),
       employee: permit.employee, division: permit.division, type: permit.type,
+      submittedAt: permit.submittedAt || '—',
       from: permit.from, to: permit.to, status: permit.status, reason: permit.reason,
     }));
     worksheet.views = [{ state: 'frozen', ySplit: 1 }];
-    worksheet.autoFilter = 'A1:H1';
+    worksheet.autoFilter = 'A1:I1';
     worksheet.getRow(1).height = 28;
     worksheet.getRow(1).eachCell((cell) => {
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB91C1C' } };
@@ -300,12 +461,13 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
     };
 
     autoTable(pdf, {
-      head: [['No', 'Nama Karyawan', 'Divisi', 'Jenis Perizinan', 'Tanggal Awal', 'Tanggal Akhir', 'Status', 'Keterangan']],
+      head: [['No', 'Nama Karyawan', 'Divisi', 'Jenis Perizinan', 'Tanggal Pengajuan', 'Awal Perizinan', 'Akhir Perizinan', 'Status', 'Keterangan']],
       body: visibleRows.map((permit, index) => [
         String(index + 1).padStart(2, '0'),
         permit.employee,
         permit.division,
         permit.type,
+        permit.submittedAt || '—',
         permit.from,
         permit.to,
         permit.status,
@@ -329,13 +491,14 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
       headStyles: { fillColor: [193, 0, 0], textColor: [255, 255, 255], fontStyle: 'bold' },
       columnStyles: {
         0: { cellWidth: 9, halign: 'center' },
-        1: { cellWidth: 33 },
-        2: { cellWidth: 23 },
-        3: { cellWidth: 25 },
-        4: { cellWidth: 21 },
-        5: { cellWidth: 21 },
-        6: { cellWidth: 18 },
-        7: { cellWidth: 'auto' },
+        1: { cellWidth: 30 },
+        2: { cellWidth: 20 },
+        3: { cellWidth: 23 },
+        4: { cellWidth: 20 },
+        5: { cellWidth: 19 },
+        6: { cellWidth: 19 },
+        7: { cellWidth: 17 },
+        8: { cellWidth: 'auto' },
       },
       didDrawPage: drawLetterhead,
     });
@@ -350,11 +513,12 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
     pdf.save('perizinan.pdf');
   };
   const close = () => {
-    setSelectedEmployeeName(user?.role === 'Direktur' ? '' : user?.name || '');
+    setSelectedEmployeeName(isDirectorRole(user?.role) ? '' : user?.name || '');
     setSelectedDivision('');
     setSelectedPermitType('');
     setSelectedFromDate('');
     setSelectedToDate('');
+    setSupportFileName('');
     setDateError('');
     navigate(edit ? `/${role}/permits/${permitId}` : `/${role}/permits`);
   };
@@ -372,8 +536,15 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
     const permitTypeValue = selectedPermitType || initial?.type || 'Izin';
     const fromValue = selectedFromDate || (edit ? toInputDate(initial?.from) : '');
     const toValue = selectedToDate || (edit ? toInputDate(initial?.to) : '');
-    const divisionOptions: string[] = [...new Set<string>(employees.map((employee) => employee.division).filter((division): division is string => Boolean(division)))];
-    const permitTypeOptions = ['Izin', 'Cuti Tahunan', 'Izin Sakit', 'Izin Pribadi'];
+    const divisionOptions = [...DEPARTMENTS];
+    const permitTypeOptions = ['Izin', 'Cuti Tahunan', 'Cuti Hamil', 'Cuti Nikah'];
+    const minimumStartDate = !edit
+      ? leaveTypesRequiringNotice.includes(permitTypeValue) ? getMinimumNoticeDate() : permitTypeValue === 'Izin' ? getTomorrowDate() : getTodayDate()
+      : undefined;
+    const minimumEndDate = fromValue || (!edit ? getTodayDate() : undefined);
+    const permitEmployeeName = isDirectorRole(user?.role) ? selectedEmployeeName : user.name;
+    const maximumEndDate = getMaximumPermitEndDate(permitTypeValue, fromValue, permits, permitEmployeeName, initial?.id);
+    const annualLeaveWeekdays = permitTypeValue === 'Cuti Tahunan' ? [0, 6] : undefined;
 
     return (
       <>
@@ -385,39 +556,93 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
           className={`permit-edit-form${approvalPhase ? ' permit-approval-form-hidden' : ''}`}
           onSubmit={(e) => {
             e.preventDefault();
+            const failSubmission = (message) => {
+              setDateError(message);
+              addNotification({ recipientName: user.name, title: 'Pengajuan izin gagal', message });
+            };
 
             if (!fromValue || !toValue) {
-              setDateError('Tanggal awal dan akhir wajib diisi.');
+              failSubmission('Tanggal awal dan akhir wajib diisi.');
               return;
             }
             if (toValue < fromValue) {
-              setDateError('Tanggal akhir harus sama dengan atau setelah tanggal awal.');
+              failSubmission('Tanggal akhir harus sama dengan atau setelah tanggal awal.');
               return;
+            }
+            if (!edit && fromValue < getTodayDate()) {
+              failSubmission('Tanggal awal perizinan tidak boleh sebelum hari ini.');
+              return;
+            }
+            if (!edit && permitTypeValue === 'Izin' && fromValue < getTomorrowDate()) {
+              failSubmission('Pengajuan izin harus dilakukan minimal 1 hari sebelum tanggal awal perizinan.');
+              return;
+            }
+            if (permitTypeValue === 'Izin' && toValue > addDaysToDate(fromValue, 1)) {
+              failSubmission('Durasi izin biasa maksimal 2 hari.');
+              return;
+            }
+            if (!edit && leaveTypesRequiringNotice.includes(permitTypeValue) && !meetsPermitNoticePeriod(fromValue)) {
+              failSubmission('Pengajuan cuti harus dilakukan minimal 7 hari sebelum tanggal awal perizinan.');
+              return;
+            }
+            const requestedDays = permitTypeValue === 'Cuti Tahunan'
+              ? getAnnualLeaveDayCount(fromValue, toValue)
+              : getPermitDayCount(fromValue, toValue);
+            if (permitTypeValue === 'Cuti Nikah' && requestedDays > 3) {
+              failSubmission('Cuti Nikah maksimal 3 hari.');
+              return;
+            }
+            if (permitTypeValue === 'Cuti Hamil' && !isWithinCalendarMonths(fromValue, toValue, 3)) {
+              failSubmission('Cuti Hamil maksimal 3 bulan.');
+              return;
+            }
+            if (permitTypeValue === 'Cuti Tahunan') {
+              const usedDaysByYear = getAnnualUsedDaysByYear(permits, permitEmployeeName, initial?.id);
+
+              const exceedsAnnualAllowance = Object.entries(getAnnualLeaveDaysByYear(fromValue, toValue))
+                .some(([year, days]) => (usedDaysByYear[Number(year)] || 0) + days > 12);
+              if (exceedsAnnualAllowance) {
+                failSubmission('Jatah Cuti Tahunan maksimal 12 hari per tahun.');
+                return;
+              }
             }
             setDateError('');
             if (!e.currentTarget.reportValidity()) return;
 
             const formData = new FormData(e.currentTarget);
-            if (!edit && user?.role === 'Direktur' && (!selectedEmployee || selectedEmployee.name === user.name)) {
+            const supportFile = formData.get('attachment');
+            const uploadedSupportFileName = supportFile instanceof File && supportFile.name
+              ? supportFile.name
+              : supportFileName || initial?.attachmentName || '';
+            if (!edit && isDirectorRole(user?.role) && (!selectedEmployee || selectedEmployee.name === user.name)) {
               return;
             }
 
             const data = {
-              employee: initial?.employee || (user?.role === 'Direktur' ? selectedEmployeeName : user.name),
-              division: user?.role === 'Direktur' && !edit ? selectedEmployee?.division : formData.get('division'),
-              position: user?.role === 'Direktur' && !edit ? selectedEmployee?.position : formData.get('position'),
+              employee: initial?.employee || (isDirectorRole(user?.role) ? selectedEmployeeName : user.name),
+              division: isDirectorRole(user?.role) && !edit ? selectedEmployee?.division : formData.get('division'),
+              position: isDirectorRole(user?.role) && !edit ? selectedEmployee?.position : formData.get('position'),
               type: formData.get('type'),
               from: fromInputDate(formData.get('from')),
               to: fromInputDate(formData.get('to')),
               reason: formData.get('reason'),
-              days: getPermitDayCount(formData.get('from'), formData.get('to')),
+              attachmentName: uploadedSupportFileName,
+              days: permitTypeValue === 'Cuti Tahunan'
+                ? getAnnualLeaveDayCount(String(formData.get('from')), String(formData.get('to')))
+                : getPermitDayCount(formData.get('from'), formData.get('to')),
             };
 
             if (edit) {
               updatePermit(record.id, data);
               setEditSucceeded(true);
             } else {
-              addPermit(data);
+              const permitId = addPermit(data);
+              addNotification({
+                recipientRoles: ['Sekretaris', 'Manajer'],
+                title: 'Pengajuan izin baru',
+                message: `${data.employee} mengajukan ${data.type}. Menunggu peninjauan.`,
+                permitId,
+              });
               setAddSucceeded(true);
             }
 
@@ -429,7 +654,7 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
 
           <label className="permit-form-field">
             <span>Nama</span>
-            {user?.role === 'Direktur' && !edit ? (
+            {isDirectorRole(user?.role) && !edit ? (
               <>
                 <input type="hidden" name="employee" value={selectedEmployeeName} />
                 <details className="attendance-form-select-menu" name="permit-form-select">
@@ -457,7 +682,7 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
             <span>Divisi</span>
             {edit ? (
               <input name="division" value={initial?.division || ''} readOnly />
-            ) : user?.role === 'Direktur' ? (
+            ) : isDirectorRole(user?.role) ? (
               <input value={selectedEmployee?.division || ''} placeholder="Pilih karyawan terlebih dahulu" readOnly required />
             ) : (
               <>
@@ -482,7 +707,7 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
 
           <label className="permit-form-field">
             <span>Posisi</span>
-            {user?.role === 'Direktur' && !edit ? (
+            {isDirectorRole(user?.role) && !edit ? (
               <input value={selectedEmployee?.position || ''} placeholder="Pilih karyawan terlebih dahulu" readOnly required />
             ) : (
               <input name="position" value={edit ? initial?.position || '' : undefined} defaultValue={edit ? undefined : user.position} readOnly={edit} required />
@@ -501,6 +726,11 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
                 {permitTypeOptions.map((type) => (
                   <button key={type} type="button" role="option" aria-selected={permitTypeValue === type} onClick={(event) => {
                     setSelectedPermitType(type);
+                    if (!edit && (leaveTypesRequiringNotice.includes(type) && fromValue < getMinimumNoticeDate()
+                      || type === 'Izin' && fromValue < getTomorrowDate()
+                      || type === 'Cuti Tahunan' && isWeekendDate(fromValue))) {
+                      setSelectedFromDate('');
+                    }
                     event.currentTarget.closest('details')?.removeAttribute('open');
                   }}>{type}</button>
                 ))}
@@ -517,7 +747,14 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
                 <span>{fromValue ? fromInputDate(fromValue) : 'dd/mm/yyyy'}</span>
                 <img src="/assets/figma-chevron-down.svg" alt="" />
               </summary>
-              <AttendanceDatePicker key={`from-${fromValue}`} value={fromValue || fallbackCalendarDate} onChange={(value) => { setSelectedFromDate(value); setDateError(''); }} />
+              <AttendanceDatePicker key={`from-${fromValue}`} value={fromValue || fallbackCalendarDate} initialViewMonth={fallbackCalendarDate} minDate={minimumStartDate} disabledWeekdays={annualLeaveWeekdays} onChange={(value) => {
+                setSelectedFromDate(value);
+                if (toValue && (toValue < value || (getMaximumPermitEndDate(permitTypeValue, value, permits, permitEmployeeName, initial?.id) && toValue > getMaximumPermitEndDate(permitTypeValue, value, permits, permitEmployeeName, initial?.id)))) {
+                  const nextMaximumEndDate = getMaximumPermitEndDate(permitTypeValue, value, permits, permitEmployeeName, initial?.id);
+                  setSelectedToDate(toValue < value || !nextMaximumEndDate || nextMaximumEndDate < value ? value : nextMaximumEndDate);
+                }
+                setDateError('');
+              }} />
             </details>
           </label>
 
@@ -530,7 +767,7 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
                 <span>{toValue ? fromInputDate(toValue) : 'dd/mm/yyyy'}</span>
                 <img src="/assets/figma-chevron-down.svg" alt="" />
               </summary>
-              <AttendanceDatePicker key={`to-${toValue}`} value={toValue || fallbackCalendarDate} onChange={(value) => { setSelectedToDate(value); setDateError(''); }} />
+              <AttendanceDatePicker key={`to-${toValue}`} value={toValue || fallbackCalendarDate} initialViewMonth={fallbackCalendarDate} minDate={minimumEndDate} maxDate={maximumEndDate} disabledWeekdays={annualLeaveWeekdays} onChange={(value) => { setSelectedToDate(value); setDateError(''); }} />
             </details>
           </label>
 
@@ -551,8 +788,10 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
             <span>Berkas Pendukung</span>
             <input
               className={"permit-file"}
+              name="attachment"
               type="file"
               accept=".pdf,.jpg,.png"
+              onChange={(event) => setSupportFileName(event.target.files?.[0]?.name || '')}
             />
           </label>
 
@@ -623,7 +862,7 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
               ['Jenis Perizinan', record.type],
               [
                 'Berkas Pendukung',
-                'Surat Keterangan Sakit.Pdf',
+                record.attachmentName || 'Belum ada berkas pendukung',
               ],
             ].map(([key, value]) => (
               <div
@@ -631,7 +870,7 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
                 key={key}
               >
                 <small>{key}</small>
-                {key === 'Berkas Pendukung' ? (
+                {key === 'Berkas Pendukung' && record.attachmentName ? (
                   <button
                     className="permit-attachment-link"
                     type="button"
@@ -641,7 +880,7 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
                     {value}
                   </button>
                 ) : <b>{value}</b>}
-                {key === 'Berkas Pendukung' && attachmentNotice && (
+                {key === 'Berkas Pendukung' && record.attachmentName && attachmentNotice && (
                   <small className="permit-attachment-notice" role="status">Berkas pendukung belum tersedia pada data dummy.</small>
                 )}
               </div>
@@ -651,14 +890,25 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
           <div className="permit-log-heading">
             <h2>Log Perizinan</h2>
 
-            {!self && (
-              <Button
-                className="permit-action-approval"
-                to={`/${role}/permits/${record.id}/approval`}
-              >
-                Approval
-              </Button>
-            )}
+            <div className="permit-log-actions">
+              {isDirectorRole(user?.role) && hasReviewerApproval(record) && record.status !== 'Ditolak' && (
+                <Button
+                  className="permit-action-approval"
+                  type="button"
+                  onClick={() => setLeaveLetterOpen(true)}
+                >
+                  Surat Persetujuan
+                </Button>
+              )}
+              {canApproveRecord(record) && (
+                <Button
+                  className="permit-action-approval"
+                  to={`/${role}/permits/${record.id}/approval`}
+                >
+                  Approval
+                </Button>
+              )}
+            </div>
           </div>
 
           <div className="permit-log-table-wrap">
@@ -688,33 +938,29 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
                   ],
                   [
                     '02',
-                    'Approval Manajer',
+                    'Approval Manajer/Sekretaris',
                     shiftPermitDate(record.from, 1),
-                    record.status === 'Menunggu'
-                      ? 'Menunggu'
-                      : record.status === 'Ditolak'
-                        ? 'Ditolak'
-                        : 'Disetujui',
-                    record.status === 'Ditolak'
+                    record.reviewerStatus || (getPermitApprovalStage(record) === 'reviewer'
+                      ? record.status === 'Ditolak' ? 'Ditolak' : 'Menunggu'
+                      : record.status === 'Ditolak' && !record.directorStatus ? 'Ditolak' : 'Disetujui'),
+                    record.reviewerNote || (record.reviewerStatus === 'Ditolak' || (record.status === 'Ditolak' && !record.directorStatus)
                       ? record.approvalNote || 'Pengajuan ditolak'
-                      : record.status === 'Menunggu'
-                        ? '-'
-                        : 'Pengajuan telah disetujui oleh Manajer',
+                      : getPermitApprovalStage(record) === 'reviewer' ? '-' : `Disetujui oleh ${record.reviewerRole || 'Manajer/Sekretaris'}`),
                   ],
                   [
                     '03',
                     'Approval Direktur',
                     shiftPermitDate(record.from, 2),
-                    record.status === 'Ditolak'
+                    record.reviewerStatus === 'Ditolak' || (record.status === 'Ditolak' && !record.directorStatus)
                       ? 'Tidak diproses'
-                      : record.status === 'Menunggu'
-                        ? 'Menunggu'
-                        : 'Disetujui',
-                    record.status === 'Ditolak'
+                      : getPermitApprovalStage(record) === 'reviewer'
+                        ? 'Belum diproses'
+                        : getPermitApprovalStage(record) === 'director'
+                          ? 'Menunggu'
+                          : record.directorStatus || record.status,
+                    record.directorNote || (getPermitApprovalStage(record) === 'director'
                       ? '-'
-                      : record.status === 'Menunggu'
-                        ? '-'
-                        : 'Pengajuan telah disetujui oleh Direktur',
+                      : record.directorStatus || (getPermitApprovalStage(record) === 'completed' ? 'Tahap Direktur selesai' : '-')),
                   ],
                   [
                     '04',
@@ -746,11 +992,26 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
             </table>
           </div>
         </section>
+        {leaveLetterOpen && isDirectorRole(user?.role) && (
+          <SuratPersetujuanCuti
+            employee={record.employee}
+            position={record.position}
+            division={record.division}
+            type={record.type}
+            days={record.days || getPermitDayCount(toInputDate(record.from), toInputDate(record.to))}
+            from={record.from}
+            to={record.to}
+            reason={record.reason}
+            directorName={user.name}
+            onClose={() => setLeaveLetterOpen(false)}
+          />
+        )}
       </>
     );
   }
 
   if (approval) {
+    if (!canApproveRecord(record)) return <Navigate to={`/${role}/permits`} replace />;
     return (
       <>
       <div className="permit-background-content" aria-hidden="true" inert>
@@ -770,7 +1031,12 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
         </section>
       </div>
       ) : (
-      <div className="permit-modal-backdrop permit-approval-backdrop">
+      <div
+        className="permit-modal-backdrop permit-approval-backdrop"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) navigate(`/${role}/permits/${permitId}`);
+        }}
+      >
         <form
           className="permit-edit-form"
           onSubmit={(e) => {
@@ -779,12 +1045,44 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
             const formData = new FormData(e.currentTarget);
             const submitter = (e.nativeEvent as SubmitEvent).submitter;
             const decision = submitter instanceof HTMLButtonElement ? submitter.value : '';
-            updatePermit(record.id, {
-              status: decision,
-              approvalNote: String(formData.get('note') || '').trim(),
-              ...(approvalFileName ? { attachmentName: approvalFileName } : {}),
-            });
-            setApprovalSuccessMessage(decision === 'Ditolak' ? 'Pengajuan perizinan ditolak' : 'Pengajuan perizinan berhasil disetujui');
+            const note = String(formData.get('note') || '').trim();
+            const isInitialReview = initialReviewer;
+            const nextStatus = decision === 'Ditolak' ? 'Ditolak' : isInitialReview ? 'Menunggu' : 'Disetujui';
+            addNotification(isInitialReview && decision !== 'Ditolak'
+              ? {
+                  recipientRoles: ['Direktur', 'Super Admin'],
+                  title: 'Pengajuan izin menunggu keputusan',
+                  message: `${record.employee} — ${record.type} telah diteruskan untuk keputusan Direktur.`,
+                  permitId: record.id,
+                }
+              : {
+                  recipientName: record.employee,
+                  title: nextStatus === 'Ditolak' ? 'Pengajuan izin ditolak' : 'Pengajuan izin diterima',
+                  message: `Pengajuan ${record.type} Anda ${nextStatus === 'Ditolak' ? 'ditolak' : 'telah disetujui'}.${note ? ` Catatan: ${note}` : ''}`,
+                  permitId: record.id,
+                });
+            updatePermit(record.id, isInitialReview
+              ? {
+                  status: decision === 'Ditolak' ? 'Ditolak' : 'Menunggu',
+                  approvalStage: decision === 'Ditolak' ? 'completed' : 'director',
+                  reviewerStatus: decision,
+                  reviewerRole: user.role,
+                  reviewerNote: note,
+                  ...(decision === 'Ditolak' ? { approvalNote: note } : {}),
+                  ...(approvalFileName ? { decisionAttachmentName: approvalFileName } : {}),
+                }
+              : {
+                  status: decision,
+                  approvalStage: 'completed',
+                  directorStatus: decision,
+                  directorRole: user.role,
+                  directorNote: note,
+                  approvalNote: note,
+                  ...(approvalFileName ? { decisionAttachmentName: approvalFileName } : {}),
+                });
+            setApprovalSuccessMessage(decision === 'Ditolak'
+              ? 'Pengajuan perizinan ditolak'
+              : isInitialReview ? 'Pengajuan diteruskan ke Direktur' : 'Pengajuan perizinan disetujui');
             setApprovalPhase('success');
           }}
         >
@@ -797,28 +1095,34 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
             <span>Catatan Approval</span>
             <textarea
               name="note"
-              defaultValue={record.approvalNote || 'Pengajuan telah disetujui oleh Direktur'}
-              placeholder="Catatan persetujuan"
+              defaultValue={initialReviewer
+                ? record.reviewerNote || ''
+                : record.directorNote || record.approvalNote || ''}
+              placeholder="Tulis catatan persetujuan"
               rows={3}
             />
           </label>
 
-          <label className="permit-form-field">
-            <span>Surat Keputusan Perizinan</span>
-            <div className="permit-approval-file-field">
-              <label className="permit-approval-file-button">
-                File
-                <input
-                  className="sr-only"
-                  type="file"
-                  accept=".pdf,.jpg,.png"
-                  aria-label="Pilih surat keputusan perizinan"
-                  onChange={(event) => setApprovalFileName(event.target.files?.[0]?.name || '')}
-                />
-              </label>
-              <span>{approvalFileName || record.attachmentName || 'SK Perizinan.pdf'}</span>
-            </div>
-          </label>
+          {!initialReviewer && isDirectorRole(user?.role) && (
+            <label className="permit-form-field">
+              <span>Surat Keputusan Perizinan</span>
+              <div className="permit-approval-file-field">
+                <label className="permit-approval-file-button">
+                  Pilih File
+                  <input
+                    className="sr-only"
+                    type="file"
+                    accept=".pdf,.jpg,.png"
+                    aria-label="Pilih surat keputusan perizinan"
+                    onChange={(event) => setApprovalFileName(event.target.files?.[0]?.name || '')}
+                  />
+                </label>
+                <span className={!approvalFileName && !record.decisionAttachmentName ? 'permit-approval-file-placeholder' : undefined}>
+                  {approvalFileName || record.decisionAttachmentName || 'Pilih file surat keputusan'}
+                </span>
+              </div>
+            </label>
+          )}
 
           <div className="permit-edit-actions permit-approval-actions">
             <Button className="permit-cancel-button" variant="outline" type="submit" name="decision" value="Ditolak">Ditolak</Button>
@@ -826,6 +1130,20 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
           </div>
         </form>
       </div>
+      )}
+      {leaveLetterOpen && isDirectorRole(user?.role) && (
+        <SuratPersetujuanCuti
+          employee={record.employee}
+          position={record.position}
+          division={record.division}
+          type={record.type}
+          days={record.days || getPermitDayCount(toInputDate(record.from), toInputDate(record.to))}
+          from={record.from}
+          to={record.to}
+          reason={record.reason}
+          directorName={user.name}
+          onClose={() => setLeaveLetterOpen(false)}
+        />
       )}
       </>
     );
@@ -1054,11 +1372,15 @@ export default function Perizinan({ backgroundView = false }: { backgroundView?:
           { label: 'Nama Karyawan', key: 'employee' },
           { label: 'Divisi', key: 'division' },
           { label: 'Jenis Perizinan', key: 'type' },
-          { label: 'Tgl Awal Perizinan', key: 'from' },
-          { label: 'Tgl Akhir Perizinan', key: 'to' },
+          { label: 'Tanggal Pengajuan', key: 'submittedAt' },
+          { label: 'Awal Perizinan', key: 'from' },
+          { label: 'Akhir Perizinan', key: 'to' },
           {
             label: 'Status',
-            render: (permit) => <Badge className={`attendance-status-badge ${permit.status === 'Menunggu' ? 'badge-terlambat' : ''} permit-status-badge`}>{permit.status}</Badge>,
+            render: (permit) => {
+              const status = getPermitStatusForRole(permit, user?.role);
+              return <Badge className={`attendance-status-badge ${status === 'Menunggu' ? 'badge-terlambat' : ''} permit-status-badge`}>{status}</Badge>;
+            },
           },
           {
             label: 'Action',

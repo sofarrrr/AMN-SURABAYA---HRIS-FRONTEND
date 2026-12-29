@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode, ButtonHTMLAttributes, MouseEventHandler } from 'react';
 import { Link } from 'react-router';
 import { changePageKeepingPosition } from '../utils/keepPaginationPosition';
+import { DEPARTMENTS, EMPLOYEE_POSITIONS } from '../data/organization';
 
 export function PageTitle({ title, subtitle, action, className = '' }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode; className?: string }) {
   return (
@@ -188,8 +189,8 @@ export function StatCard({ label, value, detail, icon = '◈', tone = '' }: { la
 }
 
 export function Avatar({ user, size = 'normal' }: { user?: { avatar?: string } | null; size?: string }) {
-  const sizeClasses = size === 'profile' ? 'size-[180px] min-[1001px]:size-[280px]' : size === 'large' ? 'size-[53px] sm:size-[58px]' : size === 'home' ? 'size-12' : size === 'topbar' ? 'size-8 sm:size-10 lg:size-[60px]' : 'size-[25px]';
-  const cropPosition = size === 'profile' ? 'object-[center_20%]' : size === 'home' || size === 'topbar' ? 'object-[center_11%]' : 'object-center';
+  const sizeClasses = size === 'profile' ? 'size-[180px] min-[1001px]:size-[280px]' : size === 'menu' ? 'size-[44px]' : size === 'large' ? 'size-[53px] sm:size-[58px]' : size === 'home' ? 'size-12' : size === 'topbar' ? 'size-8 sm:size-10 lg:size-[60px]' : 'size-[25px]';
+  const cropPosition = size === 'profile' ? 'object-[center_20%]' : size === 'home' || size === 'topbar' || size === 'menu' ? 'object-[center_11%]' : 'object-center';
   const profileClass = size === 'profile' ? 'avatar-profile' : '';
   return <img className={`${sizeClasses} ${profileClass} shrink-0 rounded-full bg-[#f1e5e5] object-cover ${cropPosition}`} src={user?.avatar || '/assets/avatar-karyawan.png'} alt="" />;
 }
@@ -416,8 +417,8 @@ export function DataKaryawanFormModal({
             <label className={employeeFieldClass}><span>Nama</span><input required placeholder="Masukkan nama karyawan" value={values.name} onChange={(event) => update({ name: event.target.value })} /></label>
             <label className={employeeFieldClass}><span>Jenis Kelamin</span><EmployeeFormDropdown label="Jenis Kelamin" value={values.gender} placeholder="Pilih jenis kelamin" options={['Laki-Laki', 'Perempuan']} onChange={(gender) => update({ gender })} /></label>
             <label className={employeeFieldClass}><span>Tanggal Lahir</span><EmployeeBirthDateField value={values.birthDate} onChange={(birthDate) => update({ birthDate })} DatePicker={DatePicker} /></label>
-            <label className={employeeFieldClass}><span>Divisi</span><EmployeeFormDropdown label="Divisi" value={values.division} placeholder="Pilih divisi" options={['Kepengasuhan', 'Pengelola', 'Administrasi', 'Operasional', 'Direksi']} onChange={(division) => update({ division })} /></label>
-            <label className={employeeFieldClass}><span>Posisi</span><EmployeeFormDropdown label="Posisi" value={values.position} placeholder="Pilih posisi" options={['Pengasuh', 'Sekretaris', 'Manajer Kepengasuhan', 'Administrasi Perpustakaan', 'Administrasi Keuangan', 'Karyawan']} onChange={(position) => update({ position })} /></label>
+            <label className={employeeFieldClass}><span>Divisi</span><EmployeeFormDropdown label="Divisi" value={values.division} placeholder="Pilih divisi" options={[...DEPARTMENTS]} onChange={(division) => update({ division })} /></label>
+            <label className={employeeFieldClass}><span>Posisi</span><EmployeeFormDropdown label="Posisi" value={values.position} placeholder="Pilih posisi" options={[...EMPLOYEE_POSITIONS]} onChange={(position) => update({ position })} /></label>
             <label className={employeeFieldClass}><span>Jenis Karyawan</span><EmployeeFormDropdown label="Jenis Karyawan" value={values.employmentType} placeholder="Pilih jenis karyawan" options={['PNS', 'Non PNS']} onChange={(employmentType) => update({ employmentType })} /></label>
           </>
         )}

@@ -1,25 +1,25 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
+import { getRolePath } from '../utils/roles';
 
 export default function Login() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [recoveryMessage, setRecoveryMessage] = useState('');
 
-  if (user) return <Navigate to={`/${user.role.toLowerCase()}/dashboard`} replace />;
+  if (user) return <Navigate to={`/${getRolePath(user.role)}/home`} replace />;
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const found = login(email, password);
     if (found) {
-      navigate(location.state?.from || `/${found.role.toLowerCase()}/dashboard`, { replace: true });
+      navigate(`/${getRolePath(found.role)}/home`, { replace: true });
     } else {
       setError('Email atau kata sandi tidak sesuai.');
     }

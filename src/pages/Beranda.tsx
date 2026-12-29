@@ -1,10 +1,11 @@
 import { Link } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
 import { getHomeConfig } from '../data/homeConfig';
+import { getRolePath } from '../utils/roles';
 
 export default function Beranda() {
   const { user } = useAuth();
-  const role = user.role.toLowerCase();
+  const role = getRolePath(user.role);
   const content = getHomeConfig(user.role, user.name);
 
   return (

@@ -717,6 +717,414 @@
     padding: 29px 0;
   }
 
+  .leave-letter-backdrop {
+    position: fixed;
+    z-index: 100;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    overflow: auto;
+    padding: 18px;
+    background: rgb(0 0 0 / 45%);
+  }
+
+  .leave-letter-dialog {
+    display: flex;
+    width: min(1440px, 100%);
+    max-height: calc(100dvh - 36px);
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 16px;
+    background: #f6f6f6;
+    box-shadow: 0 18px 60px rgb(0 0 0 / 24%);
+  }
+
+  .leave-letter-toolbar {
+    display: flex;
+    min-height: 64px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 22px;
+    border-bottom: 1px solid #e6e1dc;
+    background: #fff;
+  }
+
+  .leave-letter-toolbar h2 {
+    margin: 0;
+    color: #252525;
+    font: 600 18px/26px Inter, Arial, sans-serif;
+  }
+
+  .leave-letter-close {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #6c7278;
+    cursor: pointer;
+    font-size: 24px;
+  }
+
+  .leave-letter-workspace {
+    display: grid;
+    min-height: 0;
+    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+    gap: 20px;
+    overflow: auto;
+    padding: 20px;
+  }
+
+  .leave-letter-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-self: start;
+    padding: 18px;
+    border: 1px solid #e5e1dc;
+    border-radius: 12px;
+    background: #fff;
+  }
+
+  .leave-letter-fields label {
+    display: grid;
+    min-width: 0;
+    gap: 5px;
+    color: #52575c;
+    font: 500 12px/17px Inter, Arial, sans-serif;
+  }
+
+  .leave-letter-fields input,
+  .leave-letter-fields textarea {
+    width: 100%;
+    min-width: 0;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid #d6d3d0;
+    border-radius: 7px;
+    background: #fff;
+    color: #252525;
+    font: 400 13px/19px Inter, Arial, sans-serif;
+  }
+
+  .leave-letter-fields textarea {
+    resize: vertical;
+  }
+
+  .leave-letter-employee-picker {
+    position: relative;
+  }
+
+  .leave-letter-employee-options {
+    position: absolute;
+    z-index: 10;
+    top: calc(100% + 4px);
+    left: 0;
+    display: grid;
+    width: 100%;
+    max-height: 220px;
+    overflow-y: auto;
+    border: 1px solid #d6d3d0;
+    border-radius: 7px;
+    background: #fff;
+    box-shadow: 0 8px 20px rgb(0 0 0 / 14%);
+  }
+
+  .leave-letter-employee-options button {
+    display: grid;
+    gap: 2px;
+    padding: 9px 10px;
+    border: 0;
+    border-bottom: 1px solid #efedeb;
+    background: #fff;
+    color: #252525;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .leave-letter-employee-options button:hover,
+  .leave-letter-employee-options button:focus-visible {
+    background: #fff5f5;
+    outline: 2px solid #b91c1c;
+    outline-offset: -2px;
+  }
+
+  .leave-letter-employee-options small,
+  .leave-letter-employee-options p {
+    margin: 0;
+    color: #6c7278;
+    font: 400 11px/16px Inter, Arial, sans-serif;
+  }
+
+  .leave-letter-employee-options p {
+    padding: 10px;
+  }
+
+  .leave-letter-field-error {
+    display: block;
+    margin-top: 4px;
+    color: #b91c1c;
+    font: 400 11px/16px Inter, Arial, sans-serif;
+  }
+
+  .leave-letter-field-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .leave-letter-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 4px;
+  }
+
+  .leave-letter-actions button {
+    min-height: 38px;
+    padding: 0 14px;
+    border-radius: 7px;
+    cursor: pointer;
+    font: 500 13px/19px Inter, Arial, sans-serif;
+  }
+
+  .leave-letter-secondary {
+    border: 1px solid #b91c1c;
+    background: #fff;
+    color: #b91c1c;
+  }
+
+  .leave-letter-primary {
+    border: 1px solid #b91c1c;
+    background: #b91c1c;
+    color: #fff;
+  }
+
+  .leave-letter-paper {
+    width: 210mm;
+    min-height: 297mm;
+    justify-self: center;
+    padding: 20mm 22mm;
+    background: white;
+    box-shadow: 0 2px 12px rgb(0 0 0 / 12%);
+    color: #111;
+    font: 400 11pt/1.55 'Times New Roman', serif;
+  }
+
+  .leave-letter-letterhead {
+    display: flex;
+    min-height: 28mm;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5mm;
+    padding-bottom: 5mm;
+    border-bottom: 0.25mm solid #6e6e6e;
+    text-align: left;
+  }
+
+  .leave-letter-letterhead img {
+    width: 17mm;
+    height: 17mm;
+    object-fit: contain;
+  }
+
+  .leave-letter-organization {
+    display: grid;
+    flex: 1 0 auto;
+    gap: 1mm;
+    font: 700 9pt/1.25 Helvetica, Arial, sans-serif;
+  }
+
+  .leave-letter-organization b {
+    color: #c10000;
+    font: 700 17pt/1.15 Helvetica, Arial, sans-serif;
+  }
+
+  .leave-letter-contact {
+    display: grid;
+    max-width: 76mm;
+    gap: 0.5mm;
+    color: #1e1e1e;
+    font: 400 8pt/1.3 Helvetica, Arial, sans-serif;
+  }
+
+  .leave-letter-contact strong {
+    font-weight: 700;
+  }
+
+  .leave-letter-paper h3 {
+    margin: 10mm 0 2mm;
+    text-align: center;
+    text-decoration: underline;
+    font: 700 12pt/1.4 'Times New Roman', serif;
+  }
+
+  .leave-letter-number {
+    margin-bottom: 9mm;
+    text-align: center;
+  }
+
+  .leave-letter-paper p {
+    margin: 0 0 5mm;
+    text-align: justify;
+    text-indent: 12mm;
+  }
+
+  .leave-letter-identity {
+    display: grid;
+    grid-template-columns: 32mm 1fr;
+    gap: 1mm 3mm;
+    margin: 0 0 6mm 12mm;
+  }
+
+  .leave-letter-identity dt::after {
+    content: ':';
+    float: right;
+  }
+
+  .leave-letter-identity dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .leave-letter-signature {
+    display: grid;
+    width: 68mm;
+    justify-items: center;
+    gap: 2mm;
+    margin: 12mm 0 0 auto;
+    text-align: center;
+  }
+
+  .leave-letter-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1mm;
+    margin-top: 8mm;
+    font-size: 9pt;
+  }
+
+  .leave-letter-signature-qr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1mm;
+    color: #333;
+  }
+
+  .leave-letter-signature-qr img {
+    width: 24mm;
+    height: 24mm;
+    image-rendering: pixelated;
+  }
+
+  .leave-letter-signature-qr small {
+    font-family: Arial, sans-serif;
+    font-size: 5pt;
+    font-weight: 700;
+    letter-spacing: .04em;
+    line-height: 1.2;
+  }
+
+  .leave-letter-signer-name {
+    text-decoration: underline;
+  }
+
+  @media (max-width: 900px) {
+    .leave-letter-workspace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .leave-letter-paper {
+      width: min(210mm, 100%);
+      min-height: 0;
+      padding: 12mm;
+    }
+  }
+
+  @media print {
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    body * {
+      visibility: hidden !important;
+    }
+
+    .leave-letter-backdrop,
+    .leave-letter-dialog,
+    .leave-letter-workspace {
+      position: static;
+      display: contents;
+      overflow: visible;
+      max-height: none;
+      padding: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    #leave-letter-paper,
+    #leave-letter-paper * {
+      visibility: visible !important;
+    }
+
+    #leave-letter-paper {
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 210mm;
+      height: 297mm;
+      min-height: 0;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 12mm 18mm;
+      box-shadow: none;
+      font-size: 10pt;
+      line-height: 1.25;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    #leave-letter-paper .leave-letter-letterhead {
+      min-height: 22mm;
+      gap: 3mm;
+      padding-bottom: 3mm;
+    }
+
+    #leave-letter-paper h3 {
+      margin: 6mm 0 1.5mm;
+      font-size: 11pt;
+    }
+
+    #leave-letter-paper .leave-letter-number {
+      margin-bottom: 4mm;
+    }
+
+    #leave-letter-paper p {
+      margin-bottom: 3mm;
+    }
+
+    #leave-letter-paper .leave-letter-identity {
+      gap: 0.5mm 3mm;
+      margin-bottom: 3mm;
+    }
+
+    #leave-letter-paper .leave-letter-signature {
+      gap: 1mm;
+      margin-top: 5mm;
+    }
+
+    #leave-letter-paper .leave-letter-copy {
+      margin-top: 4mm;
+    }
+
+    #leave-letter-paper .leave-letter-signature-qr img {
+      width: 18mm;
+      height: 18mm;
+    }
+  }
+
   .profile-avatar-container {
     position: relative;
     display: inline-block;
@@ -774,6 +1182,14 @@
       600 var(--type-section-title)/var(--line-section-title) Inter,
       Arial,
       sans-serif;
+  }
+
+  .profile-information-list small {
+    font: 400 12px/18px Inter, Arial, sans-serif;
+  }
+
+  .profile-information-list b {
+    font: 500 14px/20px Inter, Arial, sans-serif;
   }
 
   .profile-password-input {
@@ -865,6 +1281,16 @@
     .profile-heading h2 {
       font-size: 15px;
       line-height: 22px;
+    }
+
+    .profile-information-list small {
+      font-size: 10px;
+      line-height: 15px;
+    }
+
+    .profile-information-list b {
+      font-size: 12px;
+      line-height: 18px;
     }
 
     .profile-avatar-change-button {
@@ -1706,6 +2132,12 @@
   color: #b91c1c;
 }
 
+.attendance-date-options .attendance-calendar-day.is-disabled {
+  color: #adb1bb;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 .attendance-date-options .attendance-calendar-day.is-selected {
   background: #b91c1c;
   color: #fff;
@@ -1977,8 +2409,18 @@
   padding-inline: 10px;
 }
 
+.permit-toolbar .permit-letter-button {
+  width: auto;
+  min-width: 150px;
+  min-height: 39px;
+  gap: 8px;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+
 .permit-data-table {
-  min-width: 816px !important;
+  width: 100% !important;
+  min-width: 0 !important;
   table-layout: fixed !important;
   border-collapse: separate !important;
   border-spacing: 0 !important;
@@ -2090,6 +2532,11 @@
   border-radius: 8px;
   color: #252525;
   font: 400 var(--type-input) / var(--line-input) Inter, Arial, sans-serif;
+}
+
+.permit-approval-file-placeholder,
+.permit-edit-form textarea[name="note"]::placeholder {
+  color: #999;
 }
 
 .permit-approval-file-button {
@@ -2826,6 +3273,12 @@ html:has(.permit-page-secretary)::-webkit-scrollbar,
   margin: 0 0 14px;
 }
 
+.permit-log-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .permit-log-heading .permit-action-approval {
   min-height: 39px;
   padding: 8px 18px;
@@ -2949,34 +3402,41 @@ html:has(.permit-page-secretary)::-webkit-scrollbar,
 
 .permit-data-table th:nth-child(2),
 .permit-data-table td:nth-child(2) {
-  width: 16%;
+  width: 13%;
 }
 
 .permit-data-table th:nth-child(3),
 .permit-data-table td:nth-child(3) {
-  width: 12%;
+  width: 10%;
 }
 
 .permit-data-table th:nth-child(4),
 .permit-data-table td:nth-child(4) {
-  width: 14%;
+  width: 13%;
 }
 
 .permit-data-table th:nth-child(5),
 .permit-data-table td:nth-child(5),
 .permit-data-table th:nth-child(6),
-.permit-data-table td:nth-child(6) {
-  width: 15%;
-}
-
+.permit-data-table td:nth-child(6),
 .permit-data-table th:nth-child(7),
 .permit-data-table td:nth-child(7) {
-  width: 11%;
+  width: 12%;
+}
+
+.permit-data-table th:nth-child(5),
+.permit-data-table td:nth-child(5) {
+  width: 13%;
 }
 
 .permit-data-table th:nth-child(8),
 .permit-data-table td:nth-child(8) {
-  width: 12%;
+  width: 9%;
+}
+
+.permit-data-table th:nth-child(9),
+.permit-data-table td:nth-child(9) {
+  width: 13%;
 }
 
 .permit-data-table thead tr,
@@ -2992,7 +3452,8 @@ html:has(.permit-page-secretary)::-webkit-scrollbar,
     400 var(--type-table)/var(--line-table) Inter,
     Arial,
     sans-serif !important;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .permit-data-table th:first-child {
@@ -3019,15 +3480,16 @@ html:has(.permit-page-secretary)::-webkit-scrollbar,
     Arial,
     sans-serif !important;
   vertical-align: middle;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .permit-data-table td:first-child {
   text-align: center;
 }
 
-.permit-data-table th:nth-child(7),
-.permit-data-table td:nth-child(7),
+.permit-data-table th:nth-child(8),
+.permit-data-table td:nth-child(8),
 .permit-data-table td:last-child {
   text-align: left !important;
 }
@@ -3072,6 +3534,7 @@ html:has(.permit-page-secretary)::-webkit-scrollbar,
 }
 
 .permit-data-table .permit-row-actions {
+  flex-wrap: wrap;
   gap: 6px;
 }
 
@@ -3116,6 +3579,11 @@ html:has(.permit-page-secretary)::-webkit-scrollbar,
     width: 96px !important;
     min-width: 96px !important;
   }
+
+  .attendance-toolbar.permit-toolbar .permit-letter-button {
+    width: auto !important;
+    min-width: 150px !important;
+  }
 }
 
 @media (max-width: 520px) {
@@ -3130,6 +3598,7 @@ html:has(.permit-page-secretary)::-webkit-scrollbar,
 
   .permit-toolbar-actions {
     width: 100%;
+    flex-wrap: wrap;
     gap: 6px;
   }
 

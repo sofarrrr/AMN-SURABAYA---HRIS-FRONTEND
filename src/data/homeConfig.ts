@@ -31,6 +31,10 @@ const sharedHomeCopy = {
 export function getHomeConfig(role: string, name: string): HomeConfig {
   const configs: Record<string, Pick<HomeConfig, 'headerLinks' | 'actionLinks'>> = {
     Direktur: {
+      headerLinks: managementLinks,
+      actionLinks: managementActions,
+    },
+    'Super Admin': {
       headerLinks: [...managementLinks, ['User Manajemen', 'users']],
       actionLinks: managementActions,
     },

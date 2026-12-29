@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Badge, Button, CloseButton, DataKaryawanSearchBar, Pagination } from './UI';
 import { formatAttendanceDate } from '../utils/attendance';
+import { DEPARTMENTS } from '../data/organization';
 
 function formatAttendanceTime(value: string) {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
@@ -123,13 +124,24 @@ export function AttendanceTimePicker({
 export function AttendanceDatePicker({
   value,
   onChange,
+  minDate,
+  maxDate,
+  disabledWeekdays,
+  initialViewMonth,
 }: {
   value: string;
   onChange: (value: string) => void;
+  minDate?: string;
+  maxDate?: string;
+  disabledWeekdays?: number[];
+  initialViewMonth?: string;
 }) {
   const selectedDate = new Date(`${value}T00:00:00`);
   const [viewMonth, setViewMonth] = useState(
-    () => new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1),
+    () => {
+      const initialDate = initialViewMonth ? new Date(`${initialViewMonth}T00:00:00`) : selectedDate;
+      return new Date(initialDate.getFullYear(), initialDate.getMonth(), 1);
+    },
   );
   const [showMonthPicker, setShowMonthPicker] = useState(false);
   const year = viewMonth.getFullYear();
@@ -156,6 +168,9 @@ export function AttendanceDatePicker({
       String(date.getMonth() + 1).padStart(2, '0'),
       String(date.getDate()).padStart(2, '0'),
     ].join('-');
+    if ((minDate && isoDate < minDate)
+      || (maxDate && isoDate > maxDate)
+      || disabledWeekdays?.includes(date.getDay())) return;
     onChange(isoDate);
     setViewMonth(new Date(date.getFullYear(), date.getMonth(), 1));
     details?.removeAttribute('open');
@@ -216,15 +231,19 @@ export function AttendanceDatePicker({
                   String(date.getMonth() + 1).padStart(2, '0'),
                   String(date.getDate()).padStart(2, '0'),
                 ].join('-');
-                const isSelected = isoDate === value;
                 const isOutsideMonth = date.getMonth() !== month;
+                const isOutOfRange = Boolean((minDate && isoDate < minDate)
+                  || (maxDate && isoDate > maxDate)
+                  || disabledWeekdays?.includes(date.getDay()));
+                const isSelected = isoDate === value && !isOutOfRange;
 
                 return (
                   <button
                     key={isoDate}
                     type="button"
                     aria-pressed={isSelected}
-                    className={`attendance-calendar-day${isSelected ? ' is-selected' : ''}${isOutsideMonth ? ' is-outside-month' : ''}`}
+                    disabled={isOutOfRange}
+                    className={`attendance-calendar-day${isSelected ? ' is-selected' : ''}${isOutsideMonth ? ' is-outside-month' : ''}${isOutOfRange ? ' is-disabled' : ''}`}
                     onClick={(event) => selectDate(date, event.currentTarget.closest('details'))}
                   >
                     {date.getDate()}
@@ -314,6 +333,7 @@ export function AttendanceToolbar({
   query,
   division,
   divisionOptions,
+  showDivisionFilter = true,
   period,
   role,
   canEdit = true,
@@ -326,6 +346,7 @@ export function AttendanceToolbar({
   query: string;
   division: string;
   divisionOptions: string[];
+  showDivisionFilter?: boolean;
   period: string;
   role: string;
   canEdit?: boolean;
@@ -338,7 +359,7 @@ export function AttendanceToolbar({
   return (
     <div className={"attendance-toolbar attendance-page-toolbar [display:flex] [align-items:center] [justify-content:space-between] [gap:8px] [margin-bottom:17px] [&>.button:last-child]:[width:99px] [&>.button:last-child]:[min-width:99px] [&>.button_span]:[font-size:14px] [&>.button_span]:[line-height:1] max-[1250px]:[flex-wrap:wrap] max-[1250px]:[justify-content:flex-start] max-[1250px]:[&>.button:last-child]:[margin-left:auto] max-[800px]:[display:grid] max-[800px]:[grid-template-columns:repeat(2,minmax(0,1fr))] max-[800px]:[&>.button:last-child]:[width:100%] max-[800px]:[&>.button:last-child]:[min-width:0] max-[800px]:[&>.button:last-child]:[margin-left:0] max-[520px]:[gap:7px] max-[520px]:[&>.button]:[min-height:34px] max-[1150px]:[gap:6px] max-[1150px]:[&>.button:last-child]:[width:78px] max-[1150px]:[&>.button:last-child]:[min-width:78px] max-[800px]:[gap:7px]"}>
       <DataKaryawanSearchBar query={query} ariaLabel="Cari data absensi" className="" onQueryChange={onQueryChange} />
-      <details className="attendance-filter-menu attendance-filter-menu--division" name="attendance-filters">
+      {showDivisionFilter && <details className="attendance-filter-menu attendance-filter-menu--division" name="attendance-filters">
         <summary className="attendance-filter-trigger">
           <span className="attendance-filter-label">
             <img src="/assets/all-devision.svg" alt="" />
@@ -354,7 +375,7 @@ export function AttendanceToolbar({
             }}>{item}</button>
           ))}
         </div>
-      </details>
+      </details>}
       <details className="attendance-filter-menu attendance-filter-menu--period" name="attendance-filters">
         <summary className="attendance-filter-trigger">
           <span className="attendance-filter-label">
@@ -654,7 +675,7 @@ export function AttendanceForm({
     }))
     .filter((item, index, list) => list.findIndex((candidate) => candidate.name === item.name) === index);
   const employeeOptions = [...employees, ...attendanceEmployeeOptions];
-  const divisionOptions = [...new Set<string>(employeeOptions.map((item) => item.division).filter(Boolean))];
+  const divisionOptions = [...DEPARTMENTS];
   const positionOptions = [...new Set<string>(employeeOptions.map((item) => item.position).filter(Boolean))];
 
   /**

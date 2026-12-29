@@ -1,6 +1,6 @@
-import { NavLink, useNavigate } from 'react-router';
+import { NavLink } from 'react-router';
 import type { ReactNode } from 'react';
-import { useAuth } from '../hooks/useAuth';
+import { getRolePath } from '../utils/roles';
 
 type SidebarProps = {
   role: string;
@@ -32,14 +32,7 @@ function SidebarLink({ to, icon, children, onClose, collapsed }: { to: string; i
 }
 
 export function Sidebar({ role, open, collapsed, onClose, onToggleCollapse }: SidebarProps) {
-  const { logout } = useAuth();
-  const navigate = useNavigate();
-  const base = `/${role.toLowerCase()}`;
-
-  const exit = () => {
-    logout();
-    navigate('/login');
-  };
+  const base = `/${getRolePath(role)}`;
 
   return (
     <>
@@ -53,7 +46,7 @@ export function Sidebar({ role, open, collapsed, onClose, onToggleCollapse }: Si
 
       <aside
         aria-label="Navigasi utama"
-        className={`fixed inset-y-0 left-0 z-50 flex w-[min(82vw,232px)] flex-col gap-0 overflow-hidden bg-[#b91c1c] text-white transition-transform duration-200 md:sticky md:top-0 md:h-dvh md:min-h-0 md:w-full md:translate-x-0 ${collapsed ? 'md:hidden' : ''} ${open ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`fixed inset-y-0 left-0 z-50 flex w-[min(82vw,232px)] flex-col gap-0 overflow-hidden bg-[#b91c1c] text-white transition-transform duration-200 md:fixed md:inset-y-0 md:left-0 md:h-dvh md:min-h-0 md:w-[232px] md:translate-x-0 ${collapsed ? 'md:hidden' : ''} ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
         <div className={`flex min-h-[76px] items-center gap-3 px-4 py-3 md:h-[86px] md:min-h-[86px] md:gap-[10px] md:px-[19px] md:py-0 ${collapsed ? 'md:justify-center md:px-2' : ''}`}>
           <img className="size-10 shrink-0 object-contain" src="/assets/logo-amn.png" alt="Logo AMN" />
@@ -75,23 +68,17 @@ export function Sidebar({ role, open, collapsed, onClose, onToggleCollapse }: Si
         </div>
 
         <nav className={`flex min-h-0 flex-1 flex-col gap-[6px] overflow-y-auto px-4 pt-[10px] ${collapsed ? 'md:px-2' : ''}`}>
-          {links.filter(([label]) => !(role === 'Karyawan' && label === 'Data Karyawan')).map(([label, path, icon]) => (
+          {links.map(([label, path, icon]) => (
             <SidebarLink key={path} to={`${base}/${path}`} icon={icon} onClose={onClose} collapsed={collapsed}>{label}</SidebarLink>
           ))}
 
-          {role === 'Direktur' && (
+          {role === 'Super Admin' && (
             <SidebarLink to={`${base}/users`} icon="figma-users.svg" onClose={onClose} collapsed={collapsed}>User Management</SidebarLink>
           )}
 
           <SidebarLink to={`${base}/profile`} icon="figma-profile.svg" onClose={onClose} collapsed={collapsed}>Profil</SidebarLink>
         </nav>
 
-        <div className={`mt-auto px-4 pb-6 pt-4 md:px-4 md:pb-[75px] md:pt-0 ${collapsed ? 'md:px-2' : ''}`}>
-          <button className={`flex h-[38px] w-[90%] shrink-0 self-center items-center gap-[9px] rounded-[11px] px-[14px] text-left text-[12px] font-medium leading-[14px] text-white hover:bg-[#a80000] ${collapsed ? 'md:justify-center md:px-2' : ''}`} onClick={exit} title={collapsed ? 'Logout' : undefined}>
-            <img className="size-[18px] shrink-0 object-contain brightness-0 invert" src="/assets/figma-logout.svg" alt="" />
-            <span className={collapsed ? 'md:sr-only' : ''}>Logout</span>
-          </button>
-        </div>
       </aside>
     </>
   );

@@ -1,5 +1,14 @@
-import { createContext, useState } from 'react';
+import { createContext, useEffect, useState } from 'react';
 export const DataContext = createContext<any>(null);
+
+const readSavedNotifications = () => {
+  try {
+    const value = JSON.parse(localStorage.getItem('amn-notifications'));
+    return Array.isArray(value) ? value : [];
+  } catch {
+    return [];
+  }
+};
 
 import {
   attendance as initialAttendance,
@@ -7,6 +16,7 @@ import {
   permits as initialPermits,
   users as initialUsers,
 } from './mockData';
+import { normalizeOrganizationRecord } from './organization';
 
 /**
  * Context utama untuk menyimpan dan mengelola data aplikasi.
@@ -40,14 +50,24 @@ const readSavedUsers = () => {
 
       if (normalizedEmail && !emailBelongsToAnotherAccount && !usedEmails.has(normalizedEmail)) {
         usedEmails.add(normalizedEmail);
-        return mergedUser;
+        return normalizeOrganizationRecord(mergedUser);
       }
 
       usedEmails.add(baselineEmail);
-      return { ...mergedUser, email: initialUser.email };
+      return normalizeOrganizationRecord({ ...mergedUser, email: initialUser.email });
     });
   } catch {
     return initialUsers;
+  }
+};
+
+const readSavedPermits = () => {
+  try {
+    const savedPermits = JSON.parse(localStorage.getItem('amn-permits'));
+    const permits = Array.isArray(savedPermits) ? savedPermits : initialPermits;
+    return permits.map((permit) => normalizeOrganizationRecord(permit));
+  } catch {
+    return initialPermits.map((permit) => normalizeOrganizationRecord(permit));
   }
 };
 
@@ -58,6 +78,36 @@ const readSavedUsers = () => {
  * Data saat ini masih menggunakan mockData sebagai sumber awal.
  */
 export function DataProvider({ children }) {
+  const [notifications, setNotifications] = useState(readSavedNotifications);
+  const addNotification = (notification) => {
+    const item = { ...notification, readBy: [], id: `NT-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, createdAt: Date.now() };
+    setNotifications((current) => {
+      const next = [item, ...current].slice(0, 100);
+      try { localStorage.setItem('amn-notifications', JSON.stringify(next)); } catch { /* Keep the current tab usable when storage is unavailable. */ }
+      return next;
+    });
+  };
+  const markNotificationRead = (id, userId) => {
+    setNotifications((current) => {
+      const next = current.map((item) => item.id === id
+        ? { ...item, readBy: [...new Set([...(item.readBy || []), userId])] }
+        : item);
+      try { localStorage.setItem('amn-notifications', JSON.stringify(next)); } catch { /* Keep the current tab usable when storage is unavailable. */ }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const syncNotifications = (event) => {
+      if (event.key !== 'amn-notifications' || !event.newValue) return;
+      try {
+        const saved = JSON.parse(event.newValue);
+        if (Array.isArray(saved)) setNotifications(saved);
+      } catch { /* Ignore invalid data from another tab. */ }
+    };
+    window.addEventListener('storage', syncNotifications);
+    return () => window.removeEventListener('storage', syncNotifications);
+  }, []);
   // Menyimpan data pengguna yang memiliki akses ke sistem.
   const [users, setUsers] = useState(readSavedUsers);
 
@@ -70,9 +120,9 @@ export function DataProvider({ children }) {
   const [employees, setEmployees] = useState(() =>
     initialEmployees.map((employee) => {
       const savedUser = users.find((user) => user.id === employee.id);
-      return savedUser
+      return normalizeOrganizationRecord(savedUser
         ? { ...employee, ...savedUser }
-        : employee;
+        : employee);
     })
   );
 
@@ -86,11 +136,38 @@ export function DataProvider({ children }) {
 
   // Menyimpan data pengajuan perizinan.
   const [permits, setPermits] = useState(() =>
-    initialPermits.map((item) => ({
+    readSavedPermits().map((item) => ({
       ...item,
       employee: resolveEmployeeName(item.employee),
     }))
   );
+  const commitPermits = (update) => {
+    setPermits((current) => {
+      const next = update(current);
+      localStorage.setItem('amn-permits', JSON.stringify(next));
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const syncPermitsFromOtherTabs = (event) => {
+      if (event.key !== 'amn-permits' || !event.newValue) return;
+      try {
+        const savedPermits = JSON.parse(event.newValue);
+        if (Array.isArray(savedPermits)) {
+          setPermits(savedPermits.map((item) => normalizeOrganizationRecord({
+            ...item,
+            employee: users.find((user) => user.id === initialUsers.find((initialUser) => initialUser.name === item.employee)?.id)?.name || item.employee,
+          })));
+        }
+      } catch {
+        // Ignore invalid data from another browser tab.
+      }
+    };
+
+    window.addEventListener('storage', syncPermitsFromOtherTabs);
+    return () => window.removeEventListener('storage', syncPermitsFromOtherTabs);
+  }, [employees, users]);
   const commitUsers = (update) => {
     setUsers((current) => {
       const next = update(current);
@@ -168,14 +245,21 @@ export function DataProvider({ children }) {
    * "Menunggu".
    */
   const addPermit = (permit) => {
-    setPermits((current) => [
+    const submittedAt = new Date();
+    const submittedDate = `${String(submittedAt.getDate()).padStart(2, '0')}/${String(submittedAt.getMonth() + 1).padStart(2, '0')}/${submittedAt.getFullYear()}`;
+    const id = `IZ-${Date.now().toString().slice(-4)}`;
+
+    commitPermits((current) => [
       {
         ...permit,
-        id: `IZ-${Date.now().toString().slice(-4)}`,
+        id,
+        submittedAt: submittedDate,
         status: 'Menunggu',
+        approvalStage: 'reviewer',
       },
       ...current,
     ]);
+    return id;
   };
 
   /**
@@ -185,7 +269,7 @@ export function DataProvider({ children }) {
    * tanpa mengganti seluruh data perizinan.
    */
   const updatePermit = (id, changes) => {
-    setPermits((current) =>
+    commitPermits((current) =>
       current.map((permitItem) =>
         permitItem.id === id
           ? { ...permitItem, ...changes }
@@ -196,7 +280,7 @@ export function DataProvider({ children }) {
 
   /** Menghapus pengajuan perizinan dari data mock aktif. */
   const removePermit = (id) => {
-    setPermits((current) => current.filter((permitItem) => permitItem.id !== id));
+    commitPermits((current) => current.filter((permitItem) => permitItem.id !== id));
   };
 
   /**
@@ -206,7 +290,7 @@ export function DataProvider({ children }) {
    * perizinan oleh pihak yang memiliki hak akses.
    */
   const decidePermit = (id, status) => {
-    setPermits((current) =>
+    commitPermits((current) =>
       current.map((permitItem) =>
         permitItem.id === id
           ? { ...permitItem, status }
@@ -266,7 +350,7 @@ export function DataProvider({ children }) {
             : item
         )
       );
-      setPermits((current) =>
+      commitPermits((current) =>
         current.map((item) =>
           item.employee === currentUser.name
             ? { ...item, employee: changes.name }
@@ -318,6 +402,9 @@ export function DataProvider({ children }) {
         employees,
         attendance,
         permits,
+        notifications,
+        addNotification,
+        markNotificationRead,
         users,
         addEmployee,
         addAttendance,

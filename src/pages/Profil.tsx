@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { useAuth } from '../hooks/useAuth';
+import { getRolePath } from '../utils/roles';
 import { useData } from '../hooks/useData';
 
 import { Avatar, Button, PageTitle } from '../components/UI';
@@ -40,7 +41,7 @@ export default function Profil() {
   const avatarInput = useRef(null);
 
   // Membentuk path halaman profil berdasarkan role pengguna.
-  const profilePath = `/${user.role.toLowerCase()}/profile`;
+  const profilePath = `/${getRolePath(user.role)}/profile`;
 
   /**
    * Menangani proses penyimpanan perubahan profil.
@@ -143,7 +144,7 @@ export default function Profil() {
           </div>
 
           {/* Daftar informasi profil */}
-          <div className={"[display:grid] [gap:12px] [&_small]:[color:#818181] [&_small]:[font:400_11px/17px_Inter,Arial,sans-serif] [&>div]:[position:relative] [&>div]:[min-height:40px] [&>div]:[display:grid] [&>div]:[align-content:center] [&>div]:[gap:1px] [&>div]:[padding:2px_17px_5px_0] [&>div]:[border-bottom:1px_solid_#e8e3dd] [&_b]:[color:#111] [&_b]:[font:500_12px/18px_Inter,Arial,sans-serif] [&_small]:[font-size:var(--type-helper)]! [&_small]:[line-height:var(--line-helper)]! [&_b]:[font-size:var(--type-body)]! [&_b]:[line-height:var(--line-body)]!"}>
+          <div className="profile-information-list [display:grid] [gap:12px] [&_small]:[color:#818181] [&>div]:[position:relative] [&>div]:[min-height:40px] [&>div]:[display:grid] [&>div]:[align-content:center] [&>div]:[gap:1px] [&>div]:[padding:2px_17px_5px_0] [&>div]:[border-bottom:1px_solid_#e8e3dd] [&_b]:[color:#111]">
             {[
               ['Nama', user.name],
               ['Email', user.email],

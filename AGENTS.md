@@ -5,7 +5,7 @@
 Aplikasi HRIS (*Human Resource Information System*) untuk Asrama Mahasiswa Nusantara (AMN) Surabaya. Proyek ini adalah implementasi frontend dari desain Figma yang telah disetujui.
 
 - **Status:** prototipe frontend berbasis data mock. Belum ada integrasi backend atau API.
-- **Peran pengguna:** Direktur, Sekretaris, Manajer, Karyawan.
+- **Peran pengguna:** Direktur, Super Admin, Sekretaris, Manajer, Karyawan.
 - **Fitur inti:** Absensi, Cuti dan Izin, Data Karyawan, User Management, Autentikasi (Login), Profil.
 - **Desain:** file Figma `HRIS-AMN-Surabaya`. Akses melalui file/proyek Figma yang tersedia dan koneksi MCP Figma; jangan mengarang URL jika tidak tersedia.
 - **Tujuan:** antarmuka yang setia pada Figma, konsisten, responsif, dan fungsional, dengan kode rapi tanpa merusak fitur yang sudah berjalan.

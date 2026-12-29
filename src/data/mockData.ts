@@ -1,5 +1,8 @@
+import { normalizeOrganizationRecord } from './organization';
+
 export const roles = [
   'Direktur',
+  'Super Admin',
   'Sekretaris',
   'Manajer',
   'Karyawan',
@@ -312,7 +315,7 @@ export const employees = [
     };
   }),
 ].map((employee, index) => ({
-  ...employee,
+  ...normalizeOrganizationRecord(employee),
   gender: employeeGenderSamples[index % employeeGenderSamples.length],
   birthDate: `${1980 + (index % 18)}-${String((index % 12) + 1).padStart(2, '0')}-${String(((index * 3) % 27) + 1).padStart(2, '0')}`,
   family: createFamilyRecords(index),
@@ -342,6 +345,19 @@ export const users = employees.map((employee) => {
     role: employee.role || savedMockAccount?.role || 'Karyawan',
     status: employee.status || savedMockAccount?.status || 'Aktif',
   };
+});
+
+// Akun khusus prototipe untuk mengakses halaman Super Admin.
+users.push({
+  id: 'fig-super-admin',
+  name: 'Super Admin',
+  email: 'superadmin@amn.id',
+  password: 'amnadmin1234',
+  role: 'Super Admin',
+  position: 'Super Admin',
+  division: 'Direksi',
+  avatar: '/assets/avatar-direktur.png',
+  status: 'Aktif',
 });
 
 const attendanceRecords = [
@@ -447,7 +463,7 @@ export const attendance = [
         position: employee.position,
       };
     }),
-];
+].map((record) => normalizeOrganizationRecord(record));
 
 export const permits = [
   {
@@ -682,4 +698,12 @@ export const permits = [
       reason: ['Keperluan keluarga', 'Keperluan pribadi', 'Kesehatan'][index % 3],
     };
   }),
-];
+].map((permit) => {
+  const [day, month, year] = permit.from.split('/').map(Number);
+  const submittedAt = new Date(Date.UTC(year, month - 1, day - 7));
+
+  return normalizeOrganizationRecord({
+    ...permit,
+    submittedAt: `${String(submittedAt.getUTCDate()).padStart(2, '0')}/${String(submittedAt.getUTCMonth() + 1).padStart(2, '0')}/${submittedAt.getUTCFullYear()}`,
+  });
+});

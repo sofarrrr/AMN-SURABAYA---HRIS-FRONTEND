@@ -9,6 +9,7 @@ import {
 } from 'react-router';
 
 import { useData } from '../hooks/useData';
+import { roles } from '../data/mockData';
 
 import {
   Badge,
@@ -24,6 +25,7 @@ import {
 /** Memetakan setiap role ke avatar yang digunakan pada tabel dan detail akun. */
 const roleAvatar = {
   Direktur: '/assets/avatar-direktur.png',
+  'Super Admin': '/assets/avatar-direktur.png',
   Sekretaris: '/assets/avatar-sekretaris.png',
   Manajer: '/assets/avatar-manajer.png',
   Karyawan: '/assets/avatar-karyawan.png',
@@ -187,7 +189,7 @@ function UserForm({ user, editing, users, onSave, onCancel }) {
         </label>
         <label className={employeeFieldClass}>
           <span>Role</span>
-          <UserFormDropdown name="role" value={roleValue} options={['Direktur', 'Sekretaris', 'Manajer', 'Karyawan']} onChange={setRoleValue} label="role" placeholder="Pilih role" />
+          <UserFormDropdown name="role" value={roleValue} options={roles} onChange={setRoleValue} label="role" placeholder="Pilih role" />
         </label>
         <label className={employeeFieldClass}>
           <span>Status</span>

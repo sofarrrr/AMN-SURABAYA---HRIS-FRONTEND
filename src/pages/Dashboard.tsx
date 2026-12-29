@@ -7,35 +7,35 @@ import { Badge, Button, PageTitle } from '../components/UI';
 
 const employeeRows = {
   Direktur: [
-    ['Nadia Safitri', 'Pengelola', 'Sekretaris'],
-    ['Fajar Ramadhan', 'Pengelola', 'Manajer Kepengasuhan'],
+    ['Nadia Safitri', 'Pengelola Harian', 'Sekretaris'],
+    ['Fajar Ramadhan', 'Pengelola Harian', 'Manajer Kepengasuhan'],
     [
       'Dimas Kurniawan',
       'Administrasi',
       'Administrasi Perpustakaan',
     ],
     ['Sinta Maharani', 'Administrasi', 'Administrasi Keuangan'],
-    ['Reza Aditya', 'Kepengasuhan', 'Pengasuh'],
+    ['Reza Aditya', 'Pengasuh', 'Pengasuh'],
   ],
 
   Sekretaris: [
-    ['Nadia Safitri', 'Pengelola', 'Sekretaris'],
-    ['Fajar Ramadhan', 'Pengelola', 'Manajer Kepengasuhan'],
+    ['Nadia Safitri', 'Pengelola Harian', 'Sekretaris'],
+    ['Fajar Ramadhan', 'Pengelola Harian', 'Manajer Kepengasuhan'],
     [
       'Dimas Kurniawan',
       'Administrasi',
       'Administrasi Perpustakaan',
     ],
     ['Sinta Maharani', 'Administrasi', 'Administrasi Keuangan'],
-    ['Reza Aditya', 'Kepengasuhan', 'Pengasuh'],
+    ['Reza Aditya', 'Pengasuh', 'Pengasuh'],
   ],
 
   Manajer: [
-    ['Reza Aditya', 'Kepengasuhan', 'Pengasuh'],
-    ['Rizky Ramadhan', 'Kepengasuhan', 'Pengasuh'],
-    ['Ahmad Fauzan', 'Kepengasuhan', 'Pengasuh'],
-    ['Fajar Nugroho', 'Kepengasuhan', 'Pengasuh'],
-    ['Bagus Setiawan', 'Kepengasuhan', 'Pengasuh'],
+    ['Reza Aditya', 'Pengasuh', 'Pengasuh'],
+    ['Rizky Ramadhan', 'Pengasuh', 'Pengasuh'],
+    ['Ahmad Fauzan', 'Pengasuh', 'Pengasuh'],
+    ['Fajar Nugroho', 'Pengasuh', 'Pengasuh'],
+    ['Bagus Setiawan', 'Pengasuh', 'Pengasuh'],
   ],
 };
 
@@ -110,7 +110,7 @@ function PanelHeading({
       </div>
 
       {monthFilter ? (
-        <label className="figma-date-select [display:flex] [width:176px] [height:44px] [flex:none] [items-center] [justify-between] [gap:8px] [padding:0_16px] [cursor:pointer] max-[600px]:[width:100%] max-[600px]:[height:44px] month-filter-control">
+        <label className="figma-date-select [display:flex] [width:176px] [max-width:100%] [height:44px] [flex:none] [align-items:center] [justify-content:center] [gap:8px] [padding:0_16px] [align-self:center] [cursor:pointer] month-filter-control">
           <img src="/assets/figma-calendar-red.svg" alt="" />
           <select
             aria-label="Pilih bulan rekap absensi"
@@ -447,7 +447,7 @@ function MonthlyAttendance() {
                 ))}
 
                 <td>
-                  <Badge className="employee-attendance-status">Hadir</Badge>
+                  <Badge className="attendance-status-badge">Hadir</Badge>
                 </td>
               </tr>
             )) : (

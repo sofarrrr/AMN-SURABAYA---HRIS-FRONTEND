@@ -20,6 +20,7 @@ import {
   AttendanceToolbar,
 } from '../components/AttendanceComponents';
 import { formatAttendanceDate, getAttendancePrintDate, parseAttendanceDate } from '../utils/attendance';
+import { DEPARTMENTS } from '../data/organization';
 
 /**
  * Halaman utama Absensi.
@@ -68,7 +69,7 @@ export default function Absensi() {
     return () => window.clearTimeout(timeoutId);
   }, [deleteSucceeded]);
   const rowsPerPage = 7;
-  const divisionOptions = [...new Set<string>(employees.map((item) => item.division).filter(Boolean))].sort();
+  const divisionOptions = [...DEPARTMENTS];
 
   /**
    * Mengambil data absensi berdasarkan ID dari URL.
@@ -416,6 +417,7 @@ export default function Absensi() {
         query={query}
         division={division}
         divisionOptions={divisionOptions}
+        showDivisionFilter={user.role !== 'Karyawan'}
         period={period}
         role={role}
         canEdit={user.role !== 'Manajer' && user.role !== 'Karyawan'}
